@@ -227,3 +227,54 @@ test("a stored take is validated and survives browser storage refusing later wri
   expect(q("counter").textContent).toContain("/ 23");
   expect(saved()).toEqual(seeded);
 });
+
+test("an unreadable take stays intact while editing controls handle empty and modal states", async () => {
+  const frames: FrameRequestCallback[] = [];
+  vi.stubGlobal("requestAnimationFrame", (f: FrameRequestCallback) =>
+    frames.push(f),
+  );
+  await mount("{bad take");
+  expect(q("status").textContent).toMatch(/Unreadable save/);
+  click("film");
+  expect(localStorage.getItem(keyName)).toBe("{bad take");
+  key("ArrowUp");
+  key("ArrowUp");
+  key("ArrowDown");
+  expect(q("counter").textContent).toMatch(/^001/);
+  key("ArrowRight", {}, q("length"));
+  expect(q("counter").textContent).toMatch(/^001/);
+  click("slot0");
+  document.querySelector<HTMLButtonElement>('[data-actor="pip"]')!.click();
+  expect(q<HTMLInputElement>("x").value).toBe("240");
+  // A number field normally sanitizes invalid text; override only the read
+  // to model an invalid value from a browser or input integration.
+  const x = q<HTMLInputElement>("x");
+  vi.spyOn(x, "value", "get").mockReturnValueOnce("not-a-number");
+  x.dispatchEvent(new Event("change", { bubbles: true }));
+  expect(x.value).toBe("0");
+  click("cancel");
+  click("rewind");
+  q<HTMLInputElement>("cueSound").checked = true;
+  click("add-caption");
+  click("new");
+  const waiting = frames.length;
+  key(" ", { code: "Space" });
+  expect(frames).toHaveLength(waiting);
+  expect(q("keep")).toBe(document.activeElement);
+  key("Escape");
+  click("next");
+  click("play");
+  expect(q("counter").textContent).toMatch(/^000/);
+  key("Escape");
+  expect(q("stage")).toBe(document.activeElement);
+});
+
+test("blocked startup storage still allows authoring and preserves the warning", async () => {
+  vi.spyOn(Storage.prototype, "getItem").mockImplementationOnce(() => {
+    throw Error("read denied");
+  });
+  await mount();
+  expect(q("status").textContent).toMatch(/Storage unavailable/);
+  click("prepare");
+  expect(q("stage")).toBe(document.activeElement);
+});

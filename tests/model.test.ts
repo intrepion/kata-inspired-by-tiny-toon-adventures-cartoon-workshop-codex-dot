@@ -140,3 +140,18 @@ it("deletes future cues independently and replaces same-frame captions in time o
   expect(p.lanes[1]).toHaveLength(0);
   expect(p.captions.map((c) => c.text)).toEqual(["First"]);
 });
+
+it("save validation rejects malformed lists without silently dropping cues or captions", () => {
+  const seed = blank();
+  for (const state of [
+    { ...seed, lanes: [[], 17] },
+    { ...seed, lanes: [[null], []] },
+    { ...seed, lanes: [Array(241).fill(null), []] },
+    { ...seed, captions: [null] },
+    {
+      ...seed,
+      captions: Array(241).fill({ frame: 0, text: "Hello", sound: false }),
+    },
+  ])
+    expect(decode(JSON.stringify(state))).toBeNull();
+});
